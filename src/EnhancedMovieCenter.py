@@ -346,6 +346,7 @@ class EnhancedMovieCenterMenu(ConfigListScreenExt, Screen):
 			(_("Show Bookmarks in movielist"), config.EMC.bookmarks, None, None, 0, [], _("HELP_Show Bookmarks in movielist"), "No", "Both"),
 			(_("Use cache for files and directories"), config.EMC.files_cache, None, None, 0, [], _("HELP_Use cache for files and directories"), True, None),
 			(_("Minimum file cache limit (0=cache everything)"), config.EMC.min_file_cache_limit, None, None, 0, [-1], _("HELP_Minimum file cache limit"), None, False),
+			(_("Cache recording information (useful for network shares)"), config.EMC.meta_cache, None, None, 0, [], _("HELP_Cache recording information"), None, None),
 			(_("Show experimental options"), config.EMC.show_experimental_options, None, None, 0, [], _("HELP_Show experimental options"), None, False),
 			(_("Don't auto scan size of dirs from emc-noscan.cfg"), config.EMC.dir_info_usenoscan, None, None, 0, [-1], _("HELP_Don't auto scan size of dirs from emc-noscan.cfg"), None, False),
 			(_("Limit file operations in dirs from emc-noscan.cfg"), config.EMC.limit_fileops_noscan, None, None, 0, [-2], _("HELP_Limit file operations in dirs from emc-noscan.cfg"), None, False),

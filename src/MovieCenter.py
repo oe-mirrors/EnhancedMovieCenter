@@ -41,6 +41,7 @@ from .DelayedFunction import DelayedFunction
 from .E2Bookmarks import E2Bookmarks
 from .EMCBookmarks import EMCBookmarks
 from .EMCFileCache import movieFileCache
+from .EMCMetaCache import metaCache
 from .EMCMountPoints import mountPoints
 from .EMCTasker import emcDebugOut
 from .PermanentSort import PermanentSort
@@ -1196,6 +1197,7 @@ class MovieCenterData(VlcPluginInterfaceList, PermanentSort, E2Bookmarks, EMCBoo
 			#TODO extract the function to retrieve the correct title
 			movie_metaload = config.EMC.movie_metaload.value
 			movie_eitload = config.EMC.movie_eitload.value
+			metacache = config.EMC.meta_cache.value
 			for path, filename, ext in filelist:
 				# Filename, Title, Date, Sortingkeys handling
 				# First we extract as much as possible informations from the filename
@@ -1273,7 +1275,10 @@ class MovieCenterData(VlcPluginInterfaceList, PermanentSort, E2Bookmarks, EMCBoo
 				service = getPlayerService(path, "", ext)
 
 				if service:
-					serviceInfo = self.serviceHandler.info(service)
+					if metacache:
+						serviceInfo = metaCache.getServiceInfo(service, path, ext, self.serviceHandler.info)
+					else:
+						serviceInfo = self.serviceHandler.info(service)
 
 				if movie_metaload and not isExtHDDSleeping:
 					if serviceInfo:
@@ -1390,6 +1395,8 @@ class MovieCenterData(VlcPluginInterfaceList, PermanentSort, E2Bookmarks, EMCBoo
 					or (movie_hide_del and self.serviceDeleting(service)):
 					continue
 				append((service, sorttitle, date, title, path, 0, length, ext, int(cutnr or 0), sorteventtitle, eventtitle, piconpath, int(sortyear or 0), int(sortmonth or 0), int(sortday or 0), int(sorthour or 0), int(sortmin or 0)))
+			if metacache and not recursive and resetlist:
+				metaCache.finish(currentPath, filelist)
 
 		# Cleanup before continue
 		del append
