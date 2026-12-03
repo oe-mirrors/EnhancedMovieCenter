@@ -227,7 +227,12 @@ class InfoBarSupport(InfoBarBase,
 			InfoBarSeek.seekBackManual(self)
 
 	def doSeekRelative(self, pts):
-		if self.getSeekLength() < self.getSeekPlayPosition() + pts:
+		if getattr(self, "is_closing", True) or getattr(self, "closeOnNextExec", None) is not None:
+			return
+		length = self.getSeekLength()
+		if length is None or length <= 0:
+			return
+		if length < self.getSeekPlayPosition() + pts:
 			# Relative jump is behind the movie length
 			self.doSeekEOF()
 		else:
@@ -264,12 +269,13 @@ class InfoBarSupport(InfoBarBase,
 		try:
 			# Call private InfoBarCueSheetSupport function
 			seek = InfoBarCueSheetSupport._InfoBarCueSheetSupport__getSeekable(self)
-		except Exception as e:
-			emcDebugOut("[EMCMC] getSeekLength exception:" + str(e))
-		if seek is None:
-			return None
-		len = seek.getLength()
-		return int(len[1])
+			if seek is not None:
+				status, length = seek.getLength()
+				if not status and length is not None:
+					return int(length)
+		except Exception as error:
+			emcDebugOut(f"[EMCMC] getSeekLength exception: {error}")
+		return None
 
 	# Handle EOF
 	def doSeekEOF(self):
