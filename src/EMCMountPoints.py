@@ -65,23 +65,46 @@ class EMCMountPoints:
 		self.__readProcMounts()
 		return self.automounts
 
-	def isIdleAutomount(self, path):
-		"""True if path (a real path) is an automount point with nothing mounted on it.
-
-		Any look into such a directory makes the automounter mount it. That takes a
-		moment for a server that is running and blocks for seconds if it is not, so
-		nothing should look into it just to decorate the list."""
+	def idleAutomount(self, path):
+		"""The automount point with nothing mounted on it that path (a real path) is or
+		lies below, None if there is none."""
 		mounts = self.__readProcMounts()
 		if not self.automounts:
-			return False
+			return None
 		path = path.rstrip("/") or "/"
-		entry = mounts.get(path)
-		if entry is not None:
-			# A direct or offset trigger, covered by a file system once it is mounted
-			return entry[0] == "autofs" and "indirect" not in entry[1]
-		parent = mounts.get(os.path.dirname(path))
-		# Below the root of an indirect map every directory without a mount is a trigger
-		return parent is not None and parent[0] == "autofs" and "indirect" in parent[1]
+		probe = path
+		while True:
+			entry = mounts.get(probe)
+			if entry is not None:
+				if entry[0] != "autofs":
+					# A file system is mounted here
+					return None
+				if "indirect" not in entry[1]:
+					# A direct or offset trigger, covered by a file system once it is mounted
+					return probe
+				if probe == path:
+					# The root of an indirect map only lists its keys
+					return None
+				# Below the root of an indirect map every directory without a mount is a trigger
+				end = path.find("/", len(probe.rstrip("/")) + 1)
+				return path if end == -1 else path[:end]
+			if probe == "/":
+				return None
+			probe = os.path.dirname(probe)
+
+	def isIdleAutomount(self, path, fromPath=None):
+		"""True if a look at the directory path (a real path) makes the automounter mount a share.
+
+		That takes a moment for a server that is running and blocks for seconds if it is
+		not, so nothing should look into such a directory just to decorate the list.
+
+		fromPath is the real path of the directory the entry is listed in. If that is on
+		the same share, the share was in use a moment ago and has merely expired. Then it
+		is mounted again for whatever is looked up, as it always was."""
+		trigger = self.idleAutomount(path)
+		if trigger is None:
+			return False
+		return fromPath is None or self.idleAutomount(fromPath) != trigger
 
 	def mountpoint(self, path, first=True):
 		if first:
