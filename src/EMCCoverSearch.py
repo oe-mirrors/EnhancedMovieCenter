@@ -48,6 +48,7 @@ from Screens.LocationBox import LocationBox
 from Screens.MessageBox import MessageBox
 from Tools.BoundFunction import boundFunction
 from Tools.Directories import fileExists
+from .CommonSupport import extVideoPattern
 from .DelayedFunction import DelayedFunction
 from .MovieCenter import getMovieNameWithoutExt, getMovieNameWithoutPhrases, getNoPosterPath
 from . import _
@@ -234,7 +235,7 @@ class EMCImdbScan(Screen):
 		tmdb.API_KEY = bytes.fromhex("38373839636664336662616237646363663132363963336437643836376166666"[:-1]).decode('utf-8')
 
 		self.picload = ePicLoad()
-		self.file_format = r"(\.ts|\.avi|\.mkv|\.divx|\.f4v|\.flv|\.img|\.iso|\.m2ts|\.m4v|\.mov|\.mp4|\.mpeg|\.mpg|\.mts|\.vob|\.asf|\.wmv|.\stream|.\webm)"
+		self.file_format = extVideoPattern
 		self.onLayoutFinish.append(self.layoutFinished)
 
 		self.showSearchSiteName = "TMDb+TVDb"

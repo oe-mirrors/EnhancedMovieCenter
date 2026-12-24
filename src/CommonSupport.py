@@ -37,9 +37,10 @@ global plyDVB, plyM2TS, plyDVD, plyMP3, plyVLC, plyAll
 
 # Media types
 extAudio = frozenset([".ac3", ".dts", ".flac", ".m4a", ".mp2", ".mp3", ".ogg", ".wav", ".wma", ".aac"])
-extVideo = frozenset([".ts", ".trp", ".avi", ".divx", ".f4v", ".flv", ".img", ".ifo", ".iso", ".m2ts", ".m4v", ".mkv", ".mov", ".mp4", ".mpeg", ".mpg", ".mts", ".vob", ".wmv", ".bdmv", ".asf", ".stream", ".webm"])
+extVideo = frozenset([".ts", ".trp", ".avi", ".divx", ".f4v", ".flv", ".img", ".ifo", ".iso", ".m2ts", ".m4v", ".mkv", ".mov", ".mp4", ".mpeg", ".mpg", ".mts", ".vob", ".wmv", ".bdmv", ".asf", ".stream", ".webm", ".3gp", ".ogv", ".wtv"])
 extPlaylist = frozenset([".m3u", ".e2pls"])  # , ".pls"])
 extMedia = extAudio | extVideo | extPlaylist
+extVideoPattern = "(" + "|".join(re.escape(ext) for ext in sorted(extVideo)) + ")"  # for re, in brackets
 extDir = frozenset([""])
 extList = extMedia | extDir
 
