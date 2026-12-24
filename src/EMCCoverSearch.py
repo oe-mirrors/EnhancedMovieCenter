@@ -22,13 +22,14 @@ from os import sep, remove
 from os.path import exists, realpath
 from random import choice
 from re import sub, findall, search, match, S, I, IGNORECASE
-from requests import session, get, exceptions
+# Note: requests and tmdbsimple (which imports requests) are imported in the functions that
+# use them and not here. Importing requests takes seconds on a slow receiver, and this file
+# is loaded when Enigma2 starts, long before anything is downloaded.
 from shutil import move
 from six import ensure_str
 from urllib.parse import quote
 from urllib.request import urlopen, Request
 from time import time, process_time
-import tmdbsimple as tmdb
 from twisted.internet import defer
 from twisted.internet.reactor import callInThread
 from twisted.internet.threads import deferToThread
@@ -105,6 +106,7 @@ def getSearchList(title, option):
 
 
 def GetPage(link, headers=None, timeout=(3.05, 6), success=None, fail=None):
+	from requests import exceptions, get  # Imported here, see the note at the imports.
 	link = link.encode('ascii', 'xmlcharrefreplace').decode().replace(' ', '%20').replace('\n', '')
 	print(f"GetPage {link}")
 	try:
@@ -195,6 +197,7 @@ class EMCImdbScan(Screen):
 			</screen>"""
 
 	def __init__(self, session, data, folder=False):
+		import tmdbsimple as tmdb  # Imported here, see the note at the imports.
 		Screen.__init__(self, session, data)
 		self.m_list = data
 		self.isFolder = folder
@@ -376,11 +379,13 @@ class EMCImdbScan(Screen):
 				self.showInfo()
 
 	def tmdbSaveInfo(self, movieID, cover_path):
+		import tmdbsimple as tmdb  # Imported here, see the note at the imports.
 		movie = tmdb.Movies(int(movieID))
 		MI = movie.info(language=self.lang)
 		self.writeTofile(unescape(MI["overview"]), cover_path)
 
 	def tmdbSearch(self, text, year):
+		import tmdbsimple as tmdb  # Imported here, see the note at the imports.
 		search = tmdb.Search()
 		json_data = search.multi(query=text, language=self.lang, year=year) if year else search.multi(query=text, language=self.lang)
 		return json_data.get("results", None) if json_data else None
@@ -488,6 +493,7 @@ class EMCImdbScan(Screen):
 			wFile.close()
 
 	def DownloadPage(self, link, file, success=None, fail=None):
+		from requests import exceptions, get  # Imported here, see the note at the imports.
 		link = link.encode('ascii', 'xmlcharrefreplace').decode().replace(' ', '%20').replace('\n', '')
 		try:
 			response = get(link, timeout=(3.05, 6))
@@ -828,6 +834,7 @@ class getCover(Screen):
 		self["info"].setText((_("found") + " %s " + _("covers in") + " %.1f " + _("sec")) % (self.cover_count, (time() - self.einzel_start_time)))
 
 	def showInfo(self):
+		from requests import session  # Imported here, see the note at the imports.
 		if self.check and self.menulist:
 			m_title = self["menulist"].getCurrent()[0][0]
 			m_url = self["menulist"].getCurrent()[0][1]

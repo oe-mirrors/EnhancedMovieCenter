@@ -1,9 +1,10 @@
 from os import remove
 from re import IGNORECASE, match, sub
 from shutil import copy2
-from requests import exceptions, get
+# Note: requests and tmdbsimple (which imports requests) are imported in the functions that
+# use them and not here. Importing requests takes seconds on a slow receiver, and this file
+# is loaded when Enigma2 starts, long before anything is downloaded.
 from six import ensure_binary
-import tmdbsimple as tmdb
 from twisted.internet.reactor import callInThread
 
 from enigma import ePicLoad, eTimer, getDesktop
@@ -42,6 +43,8 @@ sz_w = getDesktop(0).size().width()
 
 
 def getMovieList(moviename):
+	import tmdbsimple as tmdb  # Imported here, see the note at the imports.
+	from requests import exceptions  # Imported here, see the note at the imports.
 	lang = config.EMC.movieinfo.language.value
 	movielist = []
 	m = match(r'^(.*) \((19\d\d|20\d\d)\)$', moviename)
@@ -68,6 +71,7 @@ def getMovieList(moviename):
 
 
 def getMovieInfo(movieID, cat, getAll=True, onlyPoster=False):
+	import tmdbsimple as tmdb  # Imported here, see the note at the imports.
 	lang = config.EMC.movieinfo.language.value
 	posterUrl = None
 	MI = {}
@@ -184,6 +188,7 @@ def getTempCover(posterUrl):
 
 
 def DownloadPage(link, file, success, fail=None):
+	from requests import exceptions, get  # Imported here, see the note at the imports.
 	link = link.encode('ascii', 'xmlcharrefreplace').decode().replace(' ', '%20').replace('\n', '')
 	try:
 		response = get(ensure_binary(link), timeout=(3.05, 6))
@@ -259,6 +264,7 @@ class MovieInfoTMDb(Screen):
 # page 0 = details
 # page 1 = list
 	def __init__(self, session, moviename, spath=None):
+		import tmdbsimple as tmdb  # Imported here, see the note at the imports.
 		Screen.__init__(self, session)
 		#self.session = session
 		self.moviename = getMovieNameWithoutExt(moviename)
