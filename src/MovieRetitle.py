@@ -1,6 +1,5 @@
-from os import rename
+from os import listdir, rename
 from os.path import basename, dirname, exists, isfile, join, splitext
-from glob import glob
 
 # for localized messages
 from . import _
@@ -12,11 +11,29 @@ from .configlistext import ConfigListScreenExt
 from Components.Sources.StaticText import StaticText
 from Components.Label import Label
 from Components.Pixmap import Pixmap
+from Screens.MessageBox import MessageBox
 
 from enigma import eServiceReference, iServiceInformation, ePoint
 
 # Plugin internal
+from .CommonSupport import extMedia
 from .ServiceSupport import ServiceCenter
+
+
+def movie_files(names, stem):
+	"""The names that belong to the movie with this name (without extension): the movie itself
+	and what is stored next to it, like .ts.meta, .eit, .jpg or .de.srt.
+
+	"Film 2.ts" does not belong to "Film", and neither does "Film.2.ts" with its files."""
+	def belongs(name, movie):
+		return name.startswith((movie + ".", movie + "_md."))
+
+	others = set()
+	for name in names:
+		other, ext = splitext(name)
+		if ext.lower() in extMedia and other.startswith(stem + "."):
+			others.add(other)
+	return [name for name in names if belongs(name, stem) and not any(belongs(name, other) for other in others)]
 
 
 class MovieRetitle(Screen, ConfigListScreenExt):
@@ -122,7 +139,8 @@ class MovieRetitle(Screen, ConfigListScreenExt):
 				self.original_name = self.input_title.getText()
 				self.original_desc = self.input_descr.getText()
 			if self.input_file.getText() != self.original_file:
-				self.renameFile(self.service, self.input_file.getText())
+				if not self.renameFile(self.service, self.input_file.getText()):
+					return  # The name is taken, let the user enter another one
 				self.original_file = self.input_file.getText()
 		if self.services:
 			service = self.services.pop()
@@ -178,14 +196,19 @@ class MovieRetitle(Screen, ConfigListScreenExt):
 			print(e)
 
 	def renameFile(self, service, new_name):
+		"""False if nothing was renamed because one of the new names is already in use."""
 		try:
 			path = dirname(service.getPath())
-			file_name = basename(splitext(service.getPath())[0])
-			src = join(path, file_name)
-			if isinstance(new_name, bytes):
-				new_name = new_name.decode()
-			dst = join(path, new_name)
-			for f in glob(join(path, src + "*")):
-				rename(f, f.replace(src, dst))
+			stem = basename(splitext(service.getPath())[0])
+			names = listdir(path)
+			files = {name: new_name + name[len(stem):] for name in movie_files(names, stem)}
+			for target in files.values():
+				if target in names:
+					# rename() would replace that file without asking
+					self.session.open(MessageBox, _("File %s already exists!") % target, MessageBox.TYPE_ERROR)
+					return False
+			for name, target in files.items():
+				rename(join(path, name), join(path, target))
 		except Exception as e:
 			print(e)
+		return True
