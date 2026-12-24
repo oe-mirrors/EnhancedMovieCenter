@@ -23,6 +23,7 @@ from Screens.Setup import Setup
 from Tools.Directories import fileExists
 
 from . import _, defaultlang
+from .CommonSupport import extVideoPattern
 from .MovieCenter import getMovieNameWithoutExt, getMovieNameWithoutPhrases, getNoPosterPath
 
 # Keep the tmdb module reference: its shared API_KEY is set when the screen opens.
@@ -323,7 +324,7 @@ class MovieInfoTMDb(Screen):
 			self["movie_name"] = Label(_("Search results for:") + "   " + moviename)
 			self["contenttxt"].setText(_("Unable to load movie information. Please try again later.") if self.movielist is None else _("Nothing was found !"))
 
-		self.file_format = r"(\.ts|\.avi|\.mkv|\.divx|\.f4v|\.flv|\.img|\.iso|\.m2ts|\.m4v|\.mov|\.mp4|\.mpeg|\.mpg|\.mts|\.vob|\.asf|\.wmv|.\stream|.\webm)"
+		self.file_format = extVideoPattern
 		# for file-operations
 		self.txtsaved = False
 		self.jpgsaved = False
