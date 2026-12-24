@@ -19,7 +19,7 @@
 from copy import copy
 
 from Components.ActionMap import ActionMap
-from Components.config import ConfigClock, ConfigNothing, ConfigSelection, ConfigSelectionNumber, ConfigSubsection, ConfigText, ConfigYesNo, KEY_END, KEY_HOME, KEY_LEFT, KEY_RIGHT, NoSave, config
+from Components.config import ConfigClock, ConfigInteger, ConfigNothing, ConfigSelection, ConfigSelectionNumber, ConfigSubsection, ConfigText, ConfigYesNo, KEY_END, KEY_HOME, KEY_LEFT, KEY_RIGHT, NoSave, config
 from Components.Language import language
 from Plugins.Plugin import PluginDescriptor
 from Screens.MessageBox import MessageBox
@@ -335,7 +335,7 @@ config.EMC.movie_cover_background = ConfigSelection(default="#00000000", choices
 config.EMC.movie_cover_fallback = ConfigYesNo(default=False)
 config.EMC.movie_preview = ConfigYesNo(default=False)
 config.EMC.movie_preview_delay = ConfigSelectionNumber(50, 60000, 50, default=2000)
-config.EMC.movie_preview_offset = ConfigSelectionNumber(0, 60000, 1, default=5)
+config.EMC.movie_preview_offset = ConfigInteger(default=5, limits=(0, 60000))  # A selection would need a list of 60001 choices that is built and searched on every start.
 config.EMC.hide_miniTV = ConfigSelection(default='never', choices=[('never', _("never hide")), ('liveTV', _("hide live TV")), ('liveTVorTS', _("hide live TV and timeshift")), ('playback', _("hide playback")), ('all', _("always hide"))])
 config.EMC.hide_miniTV_cover = ConfigYesNo(default=False)
 config.EMC.hide_miniTV_method = ConfigSelection(default='stopService', choices=[('stopService', _("stop service")), ('singlePixelMuted', _("single pixel TV, muted"))])
