@@ -1614,8 +1614,13 @@ class EMCSelection(Screen, HelpableScreen, SelectionEventInfo, VlcPluginInterfac
 			IMDB = None
 		if IMDB is not None:
 			name = getMovieNameWithoutPhrases(getMovieNameWithoutExt(name))
+			spath = imdb_save_path(self["list"].getCurrent())
 			self.checkHideMiniTV_beforeFullscreen()
-			self.session.open(IMDB, name, False)
+			self.session.openWithCallback(boundFunction(self.IMDbSearchClosed, spath), IMDB, name, False, savepath=spath)
+
+	def IMDbSearchClosed(self, spath, *_result):
+		if note_imdb_files(spath):
+			self.updateInfo()
 
 	def EMCTMDBInfo(self):
 		service = self["list"].getCurrent()
@@ -3280,6 +3285,23 @@ class EMCSelection(Screen, HelpableScreen, SelectionEventInfo, VlcPluginInterfac
 # add possibility to call IMDb/TMDB/CSFD from movie detail via blue key
 
 
+def imdb_save_path(service):
+	# The IMDb plugin saves its details as .txt and .jpg under this path, where EMC looks for the
+	# description and the cover. None (it uses its own folder) if there is no such place.
+	path = service.getPath() if service else ""
+	if not path or path == config.EMC.movie_trashcan_path.value or path.endswith("/.."):
+		return None
+	return getInfoFile(path)[0] or None
+
+
+def note_imdb_files(spath):
+	# The directory is not read again, so tell its listing about files that were saved by the IMDb plugin.
+	files = [spath + ext for ext in (".txt", ".jpg") if os.path.exists(spath + ext)] if spath else []
+	for pathname in files:
+		movieFileCache.noteFile(pathname)
+	return bool(files)
+
+
 class IMDbEventViewSimple(EventViewSimple):
 	def __init__(self, session, Event, Ref, callback=None, similarEPGCB=None):
 		EventViewSimple.__init__(self, session, Event, Ref, callback, similarEPGCB)
@@ -3326,7 +3348,8 @@ class IMDbEventViewSimple(EventViewSimple):
 		except ImportError:
 			IMDB = None
 		if IMDB is not None:
-			self.session.open(IMDB, name, False)
+			spath = imdb_save_path(self.currentService and self.currentService.ref)
+			self.session.openWithCallback(lambda *_result: note_imdb_files(spath), IMDB, name, False, savepath=spath)
 
 	def TMDBInfoName(self, name):
 		try:
