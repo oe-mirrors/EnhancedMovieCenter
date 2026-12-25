@@ -71,7 +71,7 @@ class ServiceInfo:
 	def isIdleAutomount(self):
 		# A directory the automounter has not mounted. Looking into it would mount it.
 		if self.idleAutomount is None:
-			self.idleAutomount = bool(self.isdir and mountPoints.hasAutomounts() and mountPoints.isIdleAutomount(movieFileCache.realPath(self.path)))
+			self.idleAutomount = bool(self.isdir and mountPoints.hasAutomounts() and mountPoints.isIdleAutomount(movieFileCache.realPath(self.path), movieFileCache.dirRealPath(os.path.dirname(self.path))))
 		return self.idleAutomount
 
 	def getName(self, service):

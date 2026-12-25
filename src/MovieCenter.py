@@ -130,7 +130,7 @@ def getPosterPath(searchPath):
 	filedircover = basedircover + os.sep + os.path.basename(basedircover) 					# /dir/mediafolder/mediafolder.ext
 	foldercover = basedircover + os.sep + 'folder'								# /dir/mediafolder/folder.ext
 
-	if not isFile and mountPoints.hasAutomounts() and mountPoints.isIdleAutomount(movieFileCache.realPath(basedircover)):
+	if not isFile and mountPoints.hasAutomounts() and mountPoints.isIdleAutomount(movieFileCache.realPath(basedircover), movieFileCache.dirRealPath(os.path.dirname(basedircover))):
 		# Nothing is mounted there yet. A look into the directory would make the
 		# automounter mount the share just because the cursor is on it.
 		paths.extend([basedircover])
@@ -501,7 +501,7 @@ def isDirLocked(path):
 		age = now - cached[1]
 		if 0 <= age < 5 or (0 <= age < DIR_FACTS_TTL and mtime is not None and mtime == cached[2]):
 			return cached[0]
-	idle = mountPoints.hasAutomounts() and mountPoints.isIdleAutomount(movieFileCache.realPath(path))
+	idle = mountPoints.hasAutomounts() and mountPoints.isIdleAutomount(movieFileCache.realPath(path), movieFileCache.dirRealPath(os.path.dirname(path)))
 	locked = not idle and os.path.isfile(path + "/dir.lock")
 	movieFileCache.dirLocks[path] = (locked, now, mtime)
 	return locked
@@ -890,7 +890,8 @@ class MovieCenterData(VlcPluginInterfaceList, PermanentSort, E2Bookmarks, EMCBoo
 		if config.EMC.movie_metaload.value or config.EMC.movie_picons.value:
 			if not (config.EMC.limit_fileops_noscan.value and mountPoints.isExtHDDSleeping(path, self)):
 				onMeta = metaCache.prefetch
-		snapshot = scanDirectory(path, localExtList, check_struct or config.EMC.directories_ontop.value, onMeta)
+		automounts = mountPoints.hasAutomounts()
+		snapshot = scanDirectory(path, localExtList, check_struct or config.EMC.directories_ontop.value, onMeta, mountPoints.isIdleAutomount if automounts else None)
 		movieFileCache.setSnapshot(snapshot)
 		links = snapshot.links
 		noStructs = movieFileCache.noStructs
@@ -906,15 +907,13 @@ class MovieCenterData(VlcPluginInterfaceList, PermanentSort, E2Bookmarks, EMCBoo
 
 			fappend((prefix + file, file, ext))
 
-		automounts = mountPoints.hasAutomounts()
-
 		for dir in snapshot.dirs:
 
 			pathname = prefix + dir
 
 			# Looking into an automount point mounts it. That takes long and blocks if
 			# the server is not reachable, so it is left alone until the user enters it.
-			if check_struct and not (automounts and mountPoints.isIdleAutomount(snapshot.realPath(dir))):
+			if check_struct and not (automounts and mountPoints.isIdleAutomount(snapshot.realPath(dir), snapshot.realPath())):
 				# Looking for the files of a DVD or bluray takes several questions per directory.
 				# If the same was asked before and nothing was added to the directory since, the answer is known.
 				known, mtime = movieFileCache.dirFact(noStructs, pathname, snapshot, dir)

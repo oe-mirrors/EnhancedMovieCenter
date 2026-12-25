@@ -14,8 +14,8 @@
 #	<http://www.gnu.org/licenses/>.
 #
 
-from os import O_DIRECTORY, O_RDONLY, close as os_close, open as os_open, scandir, supports_fd
-from os.path import dirname, isfile, isdir, islink, exists, realpath
+from os import O_DIRECTORY, O_RDONLY, close as os_close, open as os_open, readlink, scandir, supports_fd
+from os.path import dirname, isfile, isdir, islink, exists, normpath, realpath, splitext
 from time import localtime, time
 
 from Components.config import config
@@ -57,6 +57,7 @@ class DirSnapshot:
 		self.dirs = []  # directories and links to directories
 		self.media = {}  # name -> extension of the media files, links to files included
 		self.links = set()  # symbolic links, dead ones included
+		self.targets = {}  # name of a link that was not followed -> where it points to
 		self.stats = {}  # name -> os.stat_result of the media files and the .meta files
 		self.metas = {}  # name of a .meta file -> its values, if it was read with the listing
 		self.resolved = None  # real path of the directory, once it was asked for
@@ -68,6 +69,8 @@ class DirSnapshot:
 			self.resolved = realpath(self.path)
 		if name is None:
 			return self.resolved
+		if name in self.targets:
+			return self.targets[name]
 		if name in self.links:
 			return realpath(self.path + "/" + name)
 		return self.resolved.rstrip("/") + "/" + name
@@ -111,7 +114,25 @@ class DirSnapshot:
 			self.dirset = None
 
 
-def scanDirectory(path, mediaExts=frozenset(), statDirs=False, onMeta=None):
+def linkTarget(snapshot, name):
+	"""Where a link points to, worked out from its text. Nothing is looked up on the way,
+	so a link on the way is not resolved."""
+	try:
+		target = readlink(snapshot.path + "/" + name)
+	except OSError:
+		return None
+	if not target.startswith("/"):
+		target = snapshot.realPath().rstrip("/") + "/" + target
+	return normpath(target)
+
+
+def namedLikeDirectory(name):
+	"""False if the name ends like the name of a file (a dot and a few characters)."""
+	ext = splitext(name)[1]
+	return not ext or " " in ext or len(ext) > 5
+
+
+def scanDirectory(path, mediaExts=frozenset(), statDirs=False, onMeta=None, isIdleAutomount=None):
 	"""Read a directory once.
 
 	Size and time are fetched for the files with one of the extensions in mediaExts
@@ -121,7 +142,13 @@ def scanDirectory(path, mediaExts=frozenset(), statDirs=False, onMeta=None):
 	again for every single file.
 
 	onMeta(snapshot, name, st) is called for every .meta file. For the same reason this
-	is the cheapest moment to read one: its attributes do not have to be confirmed first."""
+	is the cheapest moment to read one: its attributes do not have to be confirmed first.
+
+	isIdleAutomount(target, directory) tells whether a look at target makes the automounter
+	mount a share. A link to such a place is not followed: it is listed as a directory if
+	it is named like one, with the time of the link itself. What it points to shows when
+	the user enters it. Following it would mount the share every time the directory that
+	holds the link is read, and block for seconds if the server is not reachable."""
 	snapshot = DirSnapshot(path)
 	names = snapshot.names
 	links = snapshot.links
@@ -141,6 +168,13 @@ def scanDirectory(path, mediaExts=frozenset(), statDirs=False, onMeta=None):
 				try:
 					if entry.is_symlink():
 						links.add(name)
+						if isIdleAutomount is not None and namedLikeDirectory(name):
+							target = linkTarget(snapshot, name)
+							if target and isIdleAutomount(target, snapshot.realPath()):
+								dirs.append(name)
+								snapshot.targets[name] = target
+								stats[name] = entry.stat(follow_symlinks=False)
+								continue
 					if entry.is_dir():
 						dirs.append(name)
 						if statDirs:
@@ -217,6 +251,11 @@ class EMCFileCache():
 
 	def getSnapshot(self, path):
 		return self.snapshots.get(path)
+
+	def dirRealPath(self, path):
+		"""Real path of a directory that was listed, None if it was not."""
+		snapshot = self.snapshots.get(path)
+		return snapshot.realPath() if snapshot is not None else None
 
 	def getSnapshotOf(self, pathname):
 		"""Snapshot of the directory that holds pathname and the name inside it, or (None, name)."""

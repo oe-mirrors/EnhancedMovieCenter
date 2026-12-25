@@ -96,7 +96,7 @@ def getInfoFile(path, exts="", isFile=None, isDir=None):
 		p1 = os.path.join(dir, dirname)				# /dir/dirname.ext
 		p3 = os.path.join(prtdir, dirname)			# /prtdir/dirname.ext, show AMS-files
 
-		if exts and mountPoints.hasAutomounts() and mountPoints.isIdleAutomount(movieFileCache.realPath(dir)):
+		if exts and mountPoints.hasAutomounts() and mountPoints.isIdleAutomount(movieFileCache.realPath(dir), movieFileCache.dirRealPath(prtdir)):
 			# Nothing mounted there yet, and looking for a file in it would make the
 			# automounter mount the share just because the cursor is on its directory
 			pathes = [p3]
