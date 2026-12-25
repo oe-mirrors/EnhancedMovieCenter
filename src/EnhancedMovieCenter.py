@@ -25,13 +25,8 @@ from Components.Sources.StaticText import StaticText
 from Screens.Screen import Screen
 from Screens.LocationBox import LocationBox
 from Screens.MessageBox import MessageBox
-import Screens.Standby
-from Tools import Notifications
 from enigma import eTimer, getDesktop
 import os
-import struct
-from time import localtime
-import NavigationInstance
 
 from itertools import cycle
 
@@ -43,80 +38,12 @@ else:
 	hasCutlistDownloader = True
 
 
-from .DelayedFunction import DelayedFunction
+from .EMCStartup import EMCVersion, cleanupSetup, setupKeyResponseValues
 from .EMCTasker import emcTasker, emcDebugOut
 
 sz_w = getDesktop(0).size().width()
 
-EMCVersion = "git20210126"
 EMCAbout = "Enhanced Movie Center " + EMCVersion + "\n\n(c) 2012-2021 by\nCoolman, betonme, Swiss-MAD & the many other volunteers."
-
-
-def setupKeyResponseValues(dummyself=None, dummy=None):
-	# currently not working on DM500/DM600, wrong input dev files?
-	e1 = os.open("/dev/input/event0", os.O_RDWR)
-	e2 = os.open("/dev/input/event0", os.O_RDWR)
-	s1 = struct.pack("LLHHi", 0, 0, 0x14, 0x00, int(config.EMC.key_repeat.value))
-	s2 = struct.pack("LLHHi", 0, 0, 0x14, 0x01, int(config.EMC.key_period.value))
-	size = struct.calcsize("LLHHi")
-	os.write(e1, s1)
-	os.write(e2, s1)
-	os.write(e1, s2)
-	os.write(e2, s2)
-	os.close(e1)
-	os.close(e2)
-
-
-# Only one trashclean instance is allowed
-trashCleanCall = None
-
-
-def cleanupSetup(dummy=None):
-	try:
-		global trashCleanCall
-		if trashCleanCall is not None:
-			if trashCleanCall.exists():
-				trashCleanCall.cancel()
-		if config.EMC.movie_trashcan_enable.value and config.EMC.movie_trashcan_clean.value or config.EMC.movie_finished_clean.value:
-			from time import time
-			recordings = NavigationInstance.instance.getRecordings()
-			rec_time = NavigationInstance.instance.RecordTimer.getNextRecordingTime()
-			cltime = config.EMC.movie_trashcan_ctime.value
-			lotime = localtime()
-			ltime = lotime[3] * 60 + lotime[4]
-			ctime = cltime[0] * 60 + cltime[1]
-			seconds = 60 * (ctime - ltime)
-			if recordings or rec_time > 0 and (rec_time - time()) < 600:  # no more recordings exist
-				DelayedFunction(1800000, cleanupSetup)
-				emcDebugOut("recordings exist... so next trashcan cleanup in " + str(seconds / 60) + " minutes")
-			else:
-				if seconds <= 0:
-					seconds += 86400  # 24*60*60
-				# Recall setup funktion
-				trashCleanCall = DelayedFunction(1000 * seconds, cleanupSetup)
-				# Execute trash cleaning
-				from .MovieSelection import purgeExpired
-				DelayedFunction(2000, purgeExpired)
-				emcDebugOut("Next trashcan cleanup in " + str(seconds / 60) + " minutes")
-	except Exception as e:
-		emcDebugOut("[sp] cleanupSetup exception:\n" + str(e))
-
-
-def EMCStartup(session):
-	emcDebugOut("+++ EMC " + EMCVersion + " startup")
-
-	setupKeyResponseValues()
-	DelayedFunction(5000, cleanupSetup)
-
-	# Go into standby if the reason for restart was EMC auto-restart
-	if config.EMC.restart.value != "":
-		if not os.path.exists(config.EMC.folder.value):
-			emcTasker.shellExecute("mkdir " + config.EMC.folder.value)
-		flag = os.path.join(config.EMC.folder.value, "EMC_standby_flag.tmp")
-		if os.path.exists(flag):
-			emcDebugOut("+++ Going into Standby mode after auto-restart")
-			Notifications.AddNotification(Screens.Standby.Standby)
-			emcTasker.shellExecute("rm -f " + flag)
 
 
 # Predefined settings:

@@ -19,7 +19,7 @@
 import os
 from os import rmdir, scandir
 from shlex import quote
-from time import localtime, time
+from time import time
 #from thread import start_new_thread
 #from threading import Thread
 from random import shuffle
@@ -36,7 +36,6 @@ from Screens.MessageBox import MessageBox
 from Screens.ChoiceBox import ChoiceBox
 from Screens.LocationBox import LocationBox
 from Screens.EventView import EventViewSimple
-from Tools.Notifications import AddPopup
 from Tools.BoundFunction import boundFunction
 from Tools.Directories import fileExists
 from enigma import getDesktop, eTimer, eServiceCenter, ePicLoad, gPixmapPtr, eSize, eDVBVolumecontrol
@@ -53,9 +52,10 @@ from Components.Pixmap import Pixmap
 from .EMCFileCache import movieFileCache
 from .EMCMountPoints import mountPoints
 from .DelayedFunction import DelayedFunction
-from .EnhancedMovieCenter import _
+from . import _
 from .EMCTasker import emcTasker, emcDebugOut
-from .MovieCenter import MovieCenter, getPlayerService, getProgress, detectBLUStructure, detectBLUISO
+from .EMCTrashcan import purgeExpired
+from .MovieCenter import MovieCenter, getPlayerService, detectBLUStructure, detectBLUISO
 from .MovieSelectionMenu import MovieMenu
 from .VlcPluginInterface import VlcPluginInterfaceSel
 from .CutListSupport import CutList
@@ -70,125 +70,10 @@ from .MovieInfo import MovieInfoTMDb
 from .EMCPlayList import emcplaylist, EMCPlaylistScreen, EMCPlaylistSetup
 from .MovieCenter import getMovieNameWithoutExt, getMovieNameWithoutPhrases, getNoPosterPath, getPosterPath
 
-global extList, extVideo, extMedia, extDir, plyAll, plyDVD, plyVideo, cmtBME2, cmtBMEMC, cmtDir, plyDVB, extPlaylist, extAudio
+global extList, extVideo, extDir, plyAll, plyDVD, plyVideo, cmtBME2, cmtBMEMC, cmtDir, plyDVB, extPlaylist, extAudio
 
-from .CommonSupport import getInfoFile, extList, extVideo, extMedia, extDir, extPlaylist, extAudio, plyAll, plyDVD, plyVideo, plyDVB
+from .CommonSupport import getInfoFile, extList, extVideo, extDir, extPlaylist, extAudio, plyAll, plyDVD, plyVideo, plyDVB
 from .MovieCenter import cmtBME2, cmtBMEMC, cmtDir
-
-
-# Move all trashcan operations to a separate file / class
-
-
-def purgeExpired(currentPath=None, postFileOp=None, emptyTrash=False):
-	try:
-		movie_trashpath = config.EMC.movie_trashcan_path.value
-		movie_homepath = os.path.realpath(config.EMC.movie_homepath.value)
-
-		# Avoid cleaning the movie home folder
-		for root, dirs, files in os.walk(movie_trashpath):
-			if os.path.realpath(root) in movie_homepath:
-				AddPopup(
-					_("EMC: Skipping Trashcan Cleanup\nMovie Home Path is equal to or a subfolder of the Trashcan"),
-					MessageBox.TYPE_INFO,
-					0,
-					"EMC_TRASHCAN_CLEANUP_SKIPPED_ID"
-				)
-				return
-
-		if os.path.exists(movie_trashpath):
-			movieFileCache.delPathFromCache(movie_trashpath)
-			movieFileCache.delcacheCountSizeListEntriesOnFileOp(movie_trashpath)
-			if config.EMC.movie_trashcan_clean.value is True or emptyTrash:
-				# Trashcan cleanup
-				purgeCmd = ""
-				currTime = localtime()
-				for root, dirs, files in os.walk(movie_trashpath):
-					for movie in files:
-						# Only check media files
-						ext = os.path.splitext(movie)[1].lower()
-						if ext in extMedia:
-							fullpath = os.path.join(root, movie)
-							if os.path.exists(fullpath):
-								if emptyTrash or currTime > localtime(os.stat(fullpath).st_mtime + 24 * 60 * 60 * int(config.EMC.movie_trashcan_limit.value)):
-									#purgeCmd += '; rm -f "'+ os.path.splitext(fullpath)[0] +'."*'
-
-									#TEST_E2DELETE
-									service = getPlayerService(fullpath, movie, ext)
-									serviceHandler = eServiceCenter.getInstance()
-									offline = serviceHandler.offlineOperations(service)
-									result = False
-									if offline is not None:
-										# really delete!
-										if not offline.deleteFromDisk(0):
-											result = True
-									#Workaround: Avoids trashcan failure if trashcan contains *.m2ts or *.iso files
-									if ext == '.m2ts' or ext == '.iso':
-										result = True
-									if result is False:
-										AddPopup(
-											_("EMC Trashcan Cleanup failed!"),
-											MessageBox.TYPE_ERROR,
-											0,
-											"EMC_TRASHCAN_CLEANUP_FAILED_ID"
-										)
-										return
-									else:
-										path = os.path.splitext(fullpath)[0]
-										purgeCmd += f"; rm -f -- {quote(path + '.')}*"
-									#TEST_E2DELETE
-
-				if purgeCmd != "":
-					association = []
-					if currentPath == movie_trashpath:
-						association.append((postFileOp, movie_trashpath, None))
-					emcTasker.shellExecute(purgeCmd[2:], association)
-					emcDebugOut("[EMCMS] trashcan cleanup activated")
-				else:
-					emcDebugOut("[EMCMS] trashcan cleanup: nothing to delete...")
-			if config.EMC.movie_finished_clean.value is True:
-				#TODO very slow
-				# Movie folder cleanup
-				# Start only if dreambox is in standby
-				# No subdirectory handling
-				import Screens.Standby
-				if Screens.Standby.inStandby:
-					mvCmd = ""
-					currTime = localtime()
-					for root, dirs, files in os.walk(movie_homepath):
-						if root.startswith(movie_trashpath):
-							# Don't handle the trashcan and its subfolders
-							continue
-						for movie in files:
-
-							# Only check media files
-							ext = os.path.splitext(movie)[1].lower()
-							if ext in extMedia:
-								fullpath = os.path.join(root, movie)
-								fullpathcuts = fullpath + ".cuts"
-								if os.path.exists(fullpathcuts):
-									if currTime > localtime(os.stat(fullpathcuts).st_mtime + 24 * 60 * 60 * int(config.EMC.movie_finished_limit.value)):
-										# Check progress
-										service = getPlayerService(fullpath, movie, ext)
-										progress, length = getProgress(service, forceRecalc=True)
-										if progress >= int(config.EMC.movie_finished_percent.value):
-											# cut file extension
-											fullpath = os.path.splitext(fullpath)[0]
-											# create a time stamp with touch for all corresponding files
-											mvCmd += f"; touch -c -- {quote(fullpath + '.')}*"
-											# move movie into the trashcan
-											mvCmd += f"; mv -- {quote(fullpath + '.')}* {quote(movie_trashpath)}"
-					if mvCmd != "":
-						association = []
-						#Not necessary anymore - Is done always on show
-						#association.append((reloadList))	# Force list reload after cleaning
-						emcTasker.shellExecute(mvCmd[2:], association)
-						emcDebugOut("[EMCMS] finished movie cleanup activated")
-					else:
-						emcDebugOut("[EMCMS] finished movie cleanup: nothing to move...")
-		else:
-			emcDebugOut("[EMCMS] trashcan cleanup: no trashcan...")
-	except Exception as e:
-		emcDebugOut("[EMCMS] purgeExpired exception:\n" + str(e))
 
 
 class SelectionEventInfo:
@@ -1461,7 +1346,7 @@ class EMCSelection(Screen, HelpableScreen, SelectionEventInfo, VlcPluginInterfac
 		self.showPreview(self.getCurrent())
 
 	def updateTitle(self):
-		from .EnhancedMovieCenter import EMCVersion
+		from .EMCStartup import EMCVersion
 		if self.multiSelectIdx:
 			self.setTitle(_("*** Multiselection active ***"))
 			return

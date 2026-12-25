@@ -524,7 +524,7 @@ def autostart(reason, **kwargs):
 	if reason == 0:  # start
 		if "session" in kwargs:
 			global gSession
-			from .EnhancedMovieCenter import EMCStartup
+			from .EMCStartup import EMCStartup
 			gSession = kwargs["session"]
 			EMCStartup(gSession)
 			emcTasker.Initialize(gSession)
