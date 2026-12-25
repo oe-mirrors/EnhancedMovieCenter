@@ -308,6 +308,21 @@ class CutList:
 		# print "CUTSTEST5 ", self.cut_list
 		self.uploadCuesheet()
 
+	def finishCutList(self, length=0, force=False):
+		# The movie was played to its end, so the end is the last position.
+		# force: write the file of a service that has already stopped
+		length = length or self.__getCutListLength()
+		if force or not E2_NATIVE_CUTFILE:
+			if not force:
+				self.__removeSavedLast(self.__getCutListSavedLast())
+			self.__replaceLast(length or self.MOVIE_FINISHED)
+			if length:
+				self.__replaceLength(length)
+		if force:
+			self.__writeCutFile(True)
+		else:
+			self.uploadCuesheet()
+
 	def removeMarksCutList(self):
 		# All Marks will be removed
 		# All others items will stay

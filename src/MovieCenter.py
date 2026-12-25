@@ -394,14 +394,15 @@ def toggleProgressService(service, preparePlayback, forceProgress=-1, first=Fals
 			# 1-99% -> length
 			cuts.toggleLastCutList(cuts.CUT_TOGGLE_FINISHED, True)
 	else:
+		# The movie is not running yet, so write its file and not the cut list of the current service
 		if progress >= 100 or config.EMC.movie_rewind_finished.value is True and progress >= int(config.EMC.movie_finished_percent.value):
 			# 100% -> 0 or
 			# Start playback and rewind is set and movie progress > finished -> 0
 			# Don't save SavedMarker
-			cuts.toggleLastCutList(cuts.CUT_TOGGLE_START_FOR_PLAY)
+			cuts.toggleLastCutList(cuts.CUT_TOGGLE_START_FOR_PLAY, True)
 		else:
 			# Delete SavedMarker
-			cuts.toggleLastCutList(cuts.CUT_TOGGLE_FOR_PLAY)
+			cuts.toggleLastCutList(cuts.CUT_TOGGLE_FOR_PLAY, True)
 
 	return progress
 

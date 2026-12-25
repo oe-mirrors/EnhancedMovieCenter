@@ -107,6 +107,7 @@ class InfoBarSupport(InfoBarBase,
 
 		self.cut_list = []
 		self.is_closing = False
+		self.endReached = False  # the movie was played to its end and nobody has jumped back since
 		self.resume_point = 0
 
 		self.__event_tracker = ServiceEventTracker(screen=self, eventmap={
@@ -176,6 +177,10 @@ class InfoBarSupport(InfoBarBase,
 
 	# From Merlin2
 	def jumpToFirstMark(self):
+		# The first mark is the start of a recording behind its lead time. Enigma2 also adds
+		# the chapters of a video file as marks, there it would be the second chapter.
+		if not self.service or self.service.type != eServiceReference.idDVB:
+			return
 		firstMark = None
 		current_pos = self.cueGetCurrentPosition() or 0
 		# Increase current_pos by 2 seconds to make sure we get the correct mark
@@ -232,6 +237,7 @@ class InfoBarSupport(InfoBarBase,
 		length = self.getSeekLength()
 		if length is None or length <= 0:
 			return
+		self.endReached = False
 		if length < self.getSeekPlayPosition() + pts:
 			# Relative jump is behind the movie length
 			self.doSeekEOF()
@@ -240,6 +246,7 @@ class InfoBarSupport(InfoBarBase,
 			InfoBarSeek.doSeekRelative(self, pts)
 
 	def doSeek(self, pts):
+		self.endReached = False
 		len = self.getSeekLength()
 		if len and len < pts:
 			# PTS is behind the movie length

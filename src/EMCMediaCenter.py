@@ -40,10 +40,10 @@ from Screens.DVD import DVDOverlay, DVDSummary, ChapterZap
 from Tools.Notifications import AddPopup
 
 # Plugin internal
-from .EnhancedMovieCenter import _
+from . import _
 from .EMCTasker import emcDebugOut
 from .DelayedFunction import DelayedFunction
-from .CutListSupport import CutList, E2_NATIVE_CUTFILE
+from .CutListSupport import CUTS_EXT, CutList, E2_NATIVE_CUTFILE
 from .InfoBarSupport import InfoBarSupport
 from Components.Sources.EMCCurrentService import EMCCurrentService
 from .ServiceSupport import ServiceCenter
@@ -387,6 +387,8 @@ class EMCMediaCenter(CutList, Screen, HelpableScreen, InfoBarTimeshift, InfoBarS
 						#	pass
 				# Further cutlist handling
 				toggleProgressService(service, True)
+				finished = self.service if self.endReached else None
+				self.endReached = False
 				self.service = service
 
 				if service and service.type == eServiceReference.idServiceDVD:
@@ -423,6 +425,7 @@ class EMCMediaCenter(CutList, Screen, HelpableScreen, InfoBarTimeshift, InfoBarS
 
 				# Start playing movie
 				self.session.nav.playService(service)
+				self.finishCutFile(finished)
 
 				if self.service and self.service.type != eServiceReference.idDVB:
 					self.realSeekLength = self.getSeekLength()
@@ -499,6 +502,8 @@ class EMCMediaCenter(CutList, Screen, HelpableScreen, InfoBarTimeshift, InfoBarS
 			emcDebugOut("[EMCPlayer] leave exception:\n" + str(e))
 
 		self.session.nav.stopService()
+		if self.endReached:
+			self.finishCutFile(self.service)
 		# [Cutlist.Workaround] - part 2
 		# Always make a backup-copy when recording is running and we stopped the playback
 		if self.stopped and not E2_NATIVE_CUTFILE:
@@ -1059,19 +1064,26 @@ class EMCMediaCenter(CutList, Screen, HelpableScreen, InfoBarTimeshift, InfoBarS
 				##	self.setSeekState(self.SEEK_STATE_PLAY)
 				#	return
 
+		self.endReached = True
 		if self.service.type != eServiceReference.idDVB:
 			self.makeUpdateCutList()
 
 		self.evEOF()
 
 	def makeUpdateCutList(self):
-		if self.getSeekPlayPosition() == 0:
-			if self.realSeekLength is not None:
-				self.updateCutList(self.realSeekLength, self.realSeekLength)
-			else:
-				self.updateCutList(self.getSeekLength(), self.getSeekLength())
+		if self.endReached:
+			# The service may report 0 or any other position after the end, do not ask for it
+			self.finishCutList(self.getSeekLength() or self.realSeekLength)
 		else:
 			self.updateCutList(self.getSeekPlayPosition(), self.getSeekLength())
+
+	def finishCutFile(self, service):
+		# With the extended cut file support Enigma2 writes the position it knows when the service stops.
+		# After the end of the movie that can be 0, so correct the file when the service has stopped.
+		if E2_NATIVE_CUTFILE and service and service.type not in (eServiceReference.idDVB, eServiceReference.idServiceDVD):
+			path = service.getPath()
+			if exists(path + CUTS_EXT):  # there is none if the cut files are switched off
+				CutList(path, True).finishCutList(force=True)
 
 	##############################################################################
 	## Oozoon image specific and make now the PiPzap possible
