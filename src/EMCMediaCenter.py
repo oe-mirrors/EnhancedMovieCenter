@@ -1079,8 +1079,9 @@ class EMCMediaCenter(CutList, Screen, HelpableScreen, InfoBarTimeshift, InfoBarS
 
 	def finishCutFile(self, service):
 		# With the extended cut file support Enigma2 writes the position it knows when the service stops.
-		# After the end of the movie that can be 0, so correct the file when the service has stopped.
-		if E2_NATIVE_CUTFILE and service and service.type not in (eServiceReference.idDVB, eServiceReference.idServiceDVD):
+		# After the end of the movie that can be 0. ServiceApp always writes the file and may leave out a
+		# position near the end. So correct the file when the service has stopped.
+		if service and service.type not in (eServiceReference.idDVB, eServiceReference.idServiceDVD):
 			path = service.getPath()
 			if exists(path + CUTS_EXT):  # there is none if the cut files are switched off
 				CutList(path, True).finishCutList(force=True)
