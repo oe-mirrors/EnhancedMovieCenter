@@ -334,7 +334,7 @@ def getProgress(service, length=0, last=0, forceRecalc=False, cuts=None, isFile=
 	return progress, length
 
 
-def getRecordProgress(path):
+def getRecordProgress(path, service):
 	# The progress of all recordings is updated
 	# - on show dialog
 	# - on reload list / change directory / movie home
@@ -343,9 +343,11 @@ def getRecordProgress(path):
 	# Note: There is no auto update mechanism of the recording progress
 	record = getRecording(path)
 	if record:
+		serviceInfo = ServiceCenter().info(service)
+		metaBegin = serviceInfo.getInfo(service, iServiceInformation.sTimeCreate)
 		begin, end, service = record
-		last = time() - begin
-		length = end - begin
+		last = time() - metaBegin
+		length = end - metaBegin
 		return calculateProgress(last, length)
 	else:
 		return 0
@@ -2126,7 +2128,7 @@ class MovieCenter(GUIComponent):
 					color = self.RecordingColor
 					# Recordings status shows always the progress of the recording,
 					# Never the progress of the cut list marker to avoid misunderstandings
-					progress = service and getRecordProgress(path) or 0
+					progress = service and getRecordProgress(path, service) or 0
 					isRecording = True
 
 				elif latest and config.EMC.remote_recordings.value and self.recControl.isRemoteRecording(path):
