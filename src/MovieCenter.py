@@ -45,7 +45,7 @@ from .EMCMetaCache import META_CREATED, META_DESCRIPTION, META_FILESIZE, META_LE
 from .EMCMountPoints import mountPoints
 from .EMCTasker import emcDebugOut
 from .PermanentSort import PermanentSort
-from .RecordingsControl import RecordingsControl
+from .RecordingsControl import RecordingsControl, getRecording
 from .ServiceSupport import ServiceCenter
 from .ThreadQueue import ThreadQueue
 from .VlcPluginInterface import DEFAULT_AUDIO_PID, DEFAULT_VIDEO_PID, ENIGMA_SERVICE_ID, VlcPluginInterfaceList
@@ -332,6 +332,23 @@ def getProgress(service, length=0, last=0, forceRecalc=False, cuts=None, isFile=
 		# No position implies progress is zero
 		progress = 0
 	return progress, length
+
+
+def getRecordProgress(path):
+	# The progress of all recordings is updated
+	# - on show dialog
+	# - on reload list / change directory / movie home
+	# The progress of one recording is updated
+	# - if it will be highlighted the list
+	# Note: There is no auto update mechanism of the recording progress
+	record = getRecording(path)
+	if record:
+		begin, end, service = record
+		last = time() - begin
+		length = end - begin
+		return calculateProgress(last, length)
+	else:
+		return 0
 
 
 def calculateProgress(last, length):
@@ -2107,10 +2124,10 @@ class MovieCenter(GUIComponent):
 					datetext = _("-- REC --")
 					pixmap = self.pic_movie_rec
 					color = self.RecordingColor
-					# Like E2's movie list, use the bar as a recording status marker.
-					# A timer's planned start does not tell us how much was recorded.
+					# Recordings status shows always the progress of the recording,
+					# Never the progress of the cut list marker to avoid misunderstandings
+					progress = service and getRecordProgress(path) or 0
 					isRecording = True
-					progress = 100
 
 				elif latest and config.EMC.remote_recordings.value and self.recControl.isRemoteRecording(path):
 					datetext = _("-- rec --")
